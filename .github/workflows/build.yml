@@ -19,15 +19,36 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Find Gradle project
+        id: project
+        shell: bash
+        run: |
+          if [ -f "build.gradle" ] || [ -f "build.gradle.kts" ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+          elif [ -f "NoSwordSwing/build.gradle" ] || [ -f "NoSwordSwing/build.gradle.kts" ]; then
+            echo "dir=NoSwordSwing" >> "$GITHUB_OUTPUT"
+          else
+            echo "Gradle project not found!"
+            find . -maxdepth 4 \( -name build.gradle -o -name build.gradle.kts \)
+            exit 1
+          fi
 
       - name: Build mod
-        run: gradle build
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: |
+          gradle build --no-daemon
+
+      - name: List generated JAR files
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: |
+          find build/libs -maxdepth 1 -type f -name "*.jar" -print
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: NoSwordSwing
-          path: build/libs/*.jar
+          name: NoSwordSwing-${{ github.run_number }}
+          path: ${{ steps.project.outputs.dir }}/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
