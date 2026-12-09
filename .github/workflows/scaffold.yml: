@@ -1,0 +1,31 @@
+name: Scaffold mod
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  HORIZON_GIT: https://github.com/Akshar-Tamhankar/horizon
+
+jobs:
+  scaffold:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install cargo-horizon-mod
+        run: |
+          SHA=$(git ls-remote "$HORIZON_GIT" refs/heads/main | cut -f1)
+          echo "Mirror commit: $SHA"
+          cargo install --locked --git "$HORIZON_GIT" --rev "$SHA" cargo-horizon-mod
+
+      - name: Create template
+        run: cargo horizon-mod new deathclient-dlc
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mod-template
+          path: deathclient-dlc/
