@@ -5,31 +5,31 @@ on:
   pull_request:
   workflow_dispatch:
 
+env:
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  # Pin the exact Horizon commit your mod targets (40 hex chars).
+  # Leave empty to use main, but builds may break over time.
+  HORIZON_REV: ""
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cache cargo-horizon-mod
-        id: tool
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip1
+
+      - name: Check Horizon repo is reachable
+        run: git ls-remote https://github.com/horizon-rust/horizon.git HEAD
+
+      - name: Cache cargo
         uses: actions/cache@v4
         with:
-          path: ~/.cargo/bin/cargo-horizon-mod
-          key: cargo-horizon-mod-${{ runner.os }}
-
-      - name: Install cargo-horizon-mod
-        if: steps.tool.outputs.cache-hit != 'true'
-        run: cargo install --git https://github.com/horizon-rust/horizon cargo-horizon-mod
-
-      - name: Build
-        run: cargo horizon-mod build
-
-      - name: Check
-        run: cargo horizon-mod check target/horizon-mod/*.hmod
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mod
-          path: target/horizon-mod/*.hmod
-          if-no-files-found: error
+          path: |
+            ~/.cargo/bin/cargo-horizon-mod
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: horizon-$
