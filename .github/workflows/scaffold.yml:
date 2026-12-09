@@ -1,6 +1,8 @@
-name: Scaffold mod
+name: Build mod
 
 on:
+  push:
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -9,23 +11,31 @@ permissions:
 env:
   CARGO_NET_GIT_FETCH_WITH_CLI: "true"
   HORIZON_GIT: https://github.com/Akshar-Tamhankar/horizon
+  # After the first green run, paste the printed sha here to pin it.
+  HORIZON_SHA: ""
 
 jobs:
-  scaffold:
+  build:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
+      - name: Find mod folder
+        run: |
+          echo "Repo layout:"
+          ls -la
+          MANIFEST=$(find . -name horizon-mod.toml -not -path "*/target/*" -not -path "./.git/*" | head -n 1)
+          if [ -z "$MANIFEST" ]; then
+            echo "::error::No horizon-mod.toml in the repo. Run the Scaffold mod workflow, download the mod-template artifact and commit its contents."
+            exit 1
+          fi
+          MOD_DIR=$(dirname "$MANIFEST")
+          echo "Mod folder: $MOD_DIR"
+          echo "MOD_DIR=$MOD_DIR" >> "$GITHUB_ENV"
+
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Install cargo-horizon-mod
+      - name: Resolve mirror commit
         run: |
-          SHA=$(git ls-remote "$HORIZON_GIT" refs/heads/main | cut -f1)
-          echo "Mirror commit: $SHA"
-          cargo install --locked --git "$HORIZON_GIT" --rev "$SHA" cargo-horizon-mod
-
-      - name: Create template
-        run: cargo horizon-mod new deathclient-dlc
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mod-template
-          path: deathclient-dlc/
+          if [ -z "$HORIZON_SHA" ]; then
+            HO
