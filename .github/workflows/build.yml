@@ -7,9 +7,8 @@ on:
 
 env:
   CARGO_NET_GIT_FETCH_WITH_CLI: "true"
-  # Pin the exact Horizon commit your mod targets (40 hex chars).
-  # Leave empty to use main, but builds may break over time.
-  HORIZON_REV: ""
+  HORIZON_GIT: https://github.com/Akshar-Tamhankar/horizon
+  HORIZON_REV: fdc87ae   # лучше полный 40-символьный sha
 
 jobs:
   build:
@@ -18,11 +17,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-wasip1
 
-      - name: Check Horizon repo is reachable
-        run: git ls-remote https://github.com/horizon-rust/horizon.git HEAD
+      - name: Check Horizon mirror is reachable
+        run: git ls-remote "$HORIZON_GIT" HEAD
 
       - name: Cache cargo
         uses: actions/cache@v4
@@ -32,4 +29,21 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: horizon-$
+          key: horizon-${{ runner.os }}-${{ env.HORIZON_REV }}-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Install cargo-horizon-mod
+        run: |
+          command -v cargo-horizon-mod >/dev/null || \
+          cargo install --locked --git "$HORIZON_GIT" --rev "$HORIZON_REV" cargo-horizon-mod
+
+      - name: Build
+        run: cargo horizon-mod build
+
+      - name: Check
+        run: cargo horizon-mod check target/horizon-mod/*.hmod
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mod
+          path: target/horizon-mod/*.hmod
+          if-no-files-found: error
