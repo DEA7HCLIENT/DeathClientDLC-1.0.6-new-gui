@@ -1,0 +1,76 @@
+name: Build mod
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  HORIZON_GIT: https://github.com/Akshar-Tamhankar/horizon
+  # After the first green run, paste the printed sha here to pin it.
+  HORIZON_SHA: ""
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find mod folder
+        run: |
+          echo "Repo layout:"
+          ls -la
+          MANIFEST=$(find . -name horizon-mod.toml -not -path "*/target/*" -not -path "./.git/*" | head -n 1)
+          if [ -z "$MANIFEST" ]; then
+            echo "::error::No horizon-mod.toml in the repo. Run the Scaffold mod workflow, download the mod-template artifact and commit its contents."
+            exit 1
+          fi
+          MOD_DIR=$(dirname "$MANIFEST")
+          echo "Mod folder: $MOD_DIR"
+          echo "MOD_DIR=$MOD_DIR" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Resolve mirror commit
+        run: |
+          if [ -z "$HORIZON_SHA" ]; then
+            HORIZON_SHA=$(git ls-remote "$HORIZON_GIT" refs/heads/main | cut -f1)
+          fi
+          if [ -z "$HORIZON_SHA" ]; then
+            echo "::error::Mirror not reachable or main not found"
+            exit 1
+          fi
+          echo "HORIZON_SHA=$HORIZON_SHA" >> "$GITHUB_ENV"
+          echo "Using Horizon mirror commit $HORIZON_SHA"
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/cargo-horizon-mod
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: horizon-${{ runner.os }}-${{ env.HORIZON_SHA }}-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Install cargo-horizon-mod
+        run: |
+          command -v cargo-horizon-mod >/dev/null || \
+          cargo install --locked --git "$HORIZON_GIT" --rev "$HORIZON_SHA" cargo-horizon-mod
+
+      - name: Build
+        working-directory: ${{ env.MOD_DIR }}
+        run: cargo horizon-mod build
+
+      - name: Check
+        working-directory: ${{ env.MOD_DIR }}
+        run: cargo horizon-mod check target/horizon-mod/*.hmod
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mod
+          path: ${{ env.MOD_DIR }}/target/horizon-mod/*.hmod
+          if-no-files-found: error
