@@ -27,7 +27,7 @@ jobs:
           restore-keys: ${{ runner.os }}-horizon-mod-
 
       - name: Check Horizon repo access
-        run: git ls-remote https://github.com/horizon-rust/horizon.git HEAD
+        run: git ls-remote https://github.com/ludovic111/horizon.git HEAD
         env:
           GIT_TERMINAL_PROMPT: "0"
 
@@ -37,7 +37,7 @@ jobs:
           GIT_TERMINAL_PROMPT: "0"
         run: |
           if ! command -v cargo-horizon-mod >/dev/null; then
-            cargo install --git https://github.com/horizon-rust/horizon.git cargo-horizon-mod
+            cargo install --git https://github.com/ludovic111/horizon.git cargo-horizon-mod
           fi
 
       - name: Build the mod
