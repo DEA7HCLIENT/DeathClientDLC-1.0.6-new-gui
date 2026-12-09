@@ -11,13 +11,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Pack the mod
-        run: |
-          mkdir -p dist
-          zip -r -X dist/my-mod.hmod horizon-mod.toml assets data
+      - name: Cache cargo-horizon-mod
+        id: tool
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cargo-horizon-mod
+          key: cargo-horizon-mod-${{ runner.os }}
+
+      - name: Install cargo-horizon-mod
+        if: steps.tool.outputs.cache-hit != 'true'
+        run: cargo install --git https://github.com/horizon-rust/horizon cargo-horizon-mod
+
+      - name: Build
+        run: cargo horizon-mod build
+
+      - name: Check
+        run: cargo horizon-mod check target/horizon-mod/*.hmod
 
       - uses: actions/upload-artifact@v4
         with:
           name: mod
-          path: dist/*.hmod
+          path: target/horizon-mod/*.hmod
           if-no-files-found: error
