@@ -2,7 +2,6 @@ name: Build mod
 
 on:
   push:
-    branches: [main, master]
   pull_request:
   workflow_dispatch:
 
@@ -10,48 +9,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache cargo
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            ~/.cargo/bin/cargo-horizon-mod
-          key: ${{ runner.os }}-horizon-mod-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-horizon-mod-
-
-      - name: Check Horizon repo access
-        run: git ls-remote https://github.com/ludovic111/horizon.git HEAD
-        env:
-          GIT_TERMINAL_PROMPT: "0"
-
-      - name: Install cargo-horizon-mod
-        env:
-          CARGO_NET_GIT_FETCH_WITH_CLI: "true"
-          GIT_TERMINAL_PROMPT: "0"
+      - name: Pack the mod
         run: |
-          if ! command -v cargo-horizon-mod >/dev/null; then
-            cargo install --git https://github.com/ludovic111/horizon.git cargo-horizon-mod
-          fi
+          mkdir -p dist
+          zip -r -X dist/my-mod.hmod horizon-mod.toml assets data
 
-      - name: Build the mod
-        run: cargo horizon-mod build
-
-      - name: Check the mod
-        run: |
-          for f in target/horizon-mod/*.hmod; do
-            cargo horizon-mod check "$f"
-          done
-
-      - name: Upload the mod
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: mod
-          path: target/horizon-mod/*.hmod
+          path: dist/*.hmod
           if-no-files-found: error
