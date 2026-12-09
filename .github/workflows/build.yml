@@ -5,10 +5,15 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   CARGO_NET_GIT_FETCH_WITH_CLI: "true"
   HORIZON_GIT: https://github.com/Akshar-Tamhankar/horizon
-  HORIZON_REV: fdc87ae   # лучше полный 40-символьный sha
+  # After the first green run, paste the printed sha here and delete
+  # the "Resolve mirror commit" step so builds stay pinned.
+  HORIZON_SHA: ""
 
 jobs:
   build:
@@ -18,8 +23,17 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Check Horizon mirror is reachable
-        run: git ls-remote "$HORIZON_GIT" HEAD
+      - name: Resolve mirror commit
+        run: |
+          if [ -z "$HORIZON_SHA" ]; then
+            HORIZON_SHA=$(git ls-remote "$HORIZON_GIT" refs/heads/main | cut -f1)
+          fi
+          if [ -z "$HORIZON_SHA" ]; then
+            echo "Mirror not reachable or main not found" >&2
+            exit 1
+          fi
+          echo "HORIZON_SHA=$HORIZON_SHA" >> "$GITHUB_ENV"
+          echo "Using Horizon mirror commit $HORIZON_SHA"
 
       - name: Cache cargo
         uses: actions/cache@v4
@@ -29,12 +43,12 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: horizon-${{ runner.os }}-${{ env.HORIZON_REV }}-${{ hashFiles('**/Cargo.lock') }}
+          key: horizon-${{ runner.os }}-${{ env.HORIZON_SHA }}-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Install cargo-horizon-mod
         run: |
           command -v cargo-horizon-mod >/dev/null || \
-          cargo install --locked --git "$HORIZON_GIT" --rev "$HORIZON_REV" cargo-horizon-mod
+          cargo install --locked --git "$HORIZON_GIT" --rev "$HORIZON_SHA" cargo-horizon-mod
 
       - name: Build
         run: cargo horizon-mod build
